@@ -4,33 +4,19 @@
 
 CheckNoTabs.exec
 
-Validates that no Luau files contain tab characters. All indentation must use spaces.
+Validates that Luau files use tabs only in validated string content. All indentation must
+use spaces.
 
 [Usage] ./Scripts/CheckNoTabs.exec.luau [directory]
 > directory → Optional directory to check. Defaults to the current directory.
 
 --]]
 
+const FindNonLiteralTabLines = require("./Helpers/FindNonLiteralTabLines.func")
 const IsExcludedPath = require("./Helpers/IsExcludedPath.func")
 const ResolveScanDirectory = require("./Helpers/ResolveScanDirectory.func")
 const fs = require("@lune/fs")
 const process = require("@lune/process")
-
-const function findTabsInFile(content: string): { number }
-    assert(type(content) == "string", "Expected a string for the file content.")
-
-    const linesWithTabs: { number } = {}
-    local lineNum = 1
-
-    for line in string.gmatch(`{content}\n`, "([^\n]*)\n") do
-        if string.find(line, "\t", 1, true) then
-            table.insert(linesWithTabs, lineNum)
-        end
-        lineNum += 1
-    end
-
-    return linesWithTabs
-end
 
 const function findLuauFiles(directory: string, scanningRepoRoot: boolean): { string }
     assert(type(directory) == "string", "Expected a string for the directory.")
@@ -82,7 +68,7 @@ function CheckNoTabs.exec()
 
     for _, filepath in files do
         const content = fs.readFile(filepath)
-        const linesWithTabs = findTabsInFile(content)
+        const linesWithTabs = FindNonLiteralTabLines(content)
         if #linesWithTabs > 0 then
             const relativePath = string.sub(filepath, #directory + 2)
             table.insert(errors, { File = relativePath, Lines = linesWithTabs })
