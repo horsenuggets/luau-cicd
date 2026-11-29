@@ -32,6 +32,7 @@ const TESTS = {
     { Func = require("../Tests/CreateGitTagTest.spec"), Name = "CreateGitTagTest" },
     { Func = require("../Tests/EnsureProperVersionUpdateTest.spec"), Name = "EnsureProperVersionUpdateTest" },
     { Func = require("../Tests/ExtractChangelogTest.spec"), Name = "ExtractChangelogTest" },
+    { Func = require("../Tests/FindNonLiteralTabLinesTest.spec"), Name = "FindNonLiteralTabLinesTest" },
     { Func = require("../Tests/GetReleaseAssetSuffixTest.spec"), Name = "GetReleaseAssetSuffixTest" },
     { Func = require("../Tests/GetReleaseInfoTest.spec"), Name = "GetReleaseInfoTest" },
     { Func = require("../Tests/IsExcludedPathTest.spec"), Name = "IsExcludedPathTest" },

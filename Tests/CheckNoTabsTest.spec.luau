@@ -246,14 +246,64 @@ return {}
         end
     end)
 
-    it("should detect tabs anywhere in a line", function()
-        const content = `--[[\n\nTest\n\nDescription here.\n\n--]]\n\nconst value = "hello{TAB}world"\n\nreturn value\n`
-        env.WriteFile("test.luau", content)
+    it("should preserve literal payload tabs byte for byte", function()
+        const fixtures = {
+            { Path = "Quoted.luau", Content = `return "hello{TAB}world"` },
+            { Path = "SingleQuoted.luau", Content = `return 'hello{TAB}world'` },
+            { Path = "Interpolated.luau", Content = 'return `hello\t{"nested\tvalue"}world`' },
+            { Path = "Long.luau", Content = `return [[\n{TAB}payload\n]]` },
+            { Path = "LongEquals.luau", Content = `return [=[\n{TAB}payload ]]\n]=]` },
+            { Path = "LongDoubleEquals.luau", Content = `return [==[\n{TAB}payload ]=]\n]==]` },
+            { Path = "LongTripleEquals.luau", Content = `return [===[\n{TAB}payload ]==]\n]===]` }
+        }
+        for _, fixture in fixtures do
+            env.WriteFile(fixture.Path, fixture.Content)
+        end
+
+        const result = env.RunScript("CheckNoTabs", { env.Path })
+
+        expect(result.ok).to.equal(true)
+        expect(result.code).to.equal(0)
+        expect(string.find(result.stdout, "Validated space-only indentation in 7 files.", 1, true)).to.be.ok()
+        for _, fixture in fixtures do
+            expect(env.ReadFile(fixture.Path)).to.equal(fixture.Content)
+        end
+    end)
+
+    it("should report only forbidden tabs and leave rejected files unchanged", function()
+        const content = 'const value = "hello\tworld"\n\treturn `payload\t{\tvalue}`\n-- "\t"\n\t\t'
+        env.WriteFile("Mixed.luau", content)
 
         const result = env.RunScript("CheckNoTabs", { env.Path })
 
         expect(result.ok).to.equal(false)
-        expect(string.find(result.stdout, "with tabs")).to.be.ok()
+        expect(result.code).to.equal(1)
+        expect(string.find(result.stdout, "Found 1 file with tabs...", 1, true)).to.be.ok()
+        expect(string.find(result.stdout, "Tabs appear on lines 2, 3, 4.", 1, true)).to.be.ok()
+        expect(env.ReadFile("Mixed.luau")).to.equal(content)
+    end)
+
+    it("should reject unfinished literal payloads rather than hide later tabs", function()
+        const content = 'return [=[\n\tpayload\n\treturn "\tvalue"'
+        env.WriteFile("Unfinished.luau", content)
+
+        const result = env.RunScript("CheckNoTabs", { env.Path })
+
+        expect(result.code).to.equal(1)
+        expect(string.find(result.stdout, "Tabs appear on lines 2, 3.", 1, true)).to.be.ok()
+        expect(env.ReadFile("Unfinished.luau")).to.equal(content)
+    end)
+
+    it("should keep discovery limited to lowercase luau extensions", function()
+        for _, path in { "Ignored.lua", "Ignored.Luau", "Ignored.txt" } do
+            env.WriteFile(path, "\treturn {}")
+        end
+        env.WriteFile("Checked.luau", 'return "\tpayload"')
+
+        const result = env.RunScript("CheckNoTabs", { env.Path })
+
+        expect(result.code).to.equal(0)
+        expect(string.find(result.stdout, "Validated space-only indentation in 1 file.", 1, true)).to.be.ok()
     end)
 
     it("should pass when directory has no luau files", function()
