@@ -17,6 +17,8 @@ const luau = require("@lune/luau")
 const CASES = {
     { Name = "empty input", Source = "", Expected = "" },
     { Name = "space-only code", Source = "return 1", Expected = "" },
+    { Name = "shebang without newline", Source = '#!shell "<TAB>"', Expected = "1" },
+    { Name = "NUL in shebang without newline", Source = '#!shell\0 "<TAB>"', Expected = "1" },
     { Name = "single quoted payload", Source = "return 'a<TAB>b'", Expected = "" },
     { Name = "double quoted payload", Source = 'return "a<TAB>b"', Expected = "" },
     { Name = "backtick payload", Source = "return `a<TAB>b`", Expected = "" },
@@ -116,6 +118,42 @@ return function()
                 expect(table.concat(FindNonLiteralTabLines(surrounded), ",")).to.equal(`1,{newlines + 3}`)
             end
         end)
+    end
+
+    for _, newline in
+        { { Name = "LF", Value = "\n" }, { Name = "CR", Value = "\r" }, { Name = "CRLF", Value = "\r\n" } }
+    do
+        const cases = {
+            { Source = '#!shell "<TAB>"', Expected = "1" },
+            { Source = "#!shell '<TAB>'", Expected = "1" },
+            { Source = "#!shell `<TAB>`", Expected = "1" },
+            { Source = "#!shell [=[<TAB>]=]", Expected = "1" },
+            { Source = '#!shell "', Expected = "" },
+            { Source = "#!shell '", Expected = "" },
+            { Source = "#!shell `", Expected = "" },
+            { Source = "#!shell [=[", Expected = "" },
+            { Source = '#!shell <TAB>"', Expected = "1" },
+            { Source = ' #!shell "', Expected = "2" },
+            { Source = `<NL>#!shell "`, Expected = "3" },
+            { Source = '#!shell\0 "<TAB>"', Expected = "1,2" },
+            { Source = "#!shell<NL>\0", Expected = "3" }
+        }
+        for index, case in cases do
+            it(`should classify shebang case {index} with {newline.Name}`, function()
+                const source = string.gsub(
+                    string.gsub(`{case.Source}<NL>return "<TAB>payload"`, "<NL>", newline.Value),
+                    "<TAB>",
+                    "\t"
+                )
+                expect(table.concat(FindNonLiteralTabLines(source), ",")).to.equal(case.Expected)
+                expect(table.concat(FindNonLiteralTabLines(source), ",")).to.equal(case.Expected)
+                if case.Expected == "" then
+                    -- The compile API takes Luau code, without the runner's shebang.
+                    const body = string.sub(source, (string.find(source, "[\r\n]") :: number) + #newline.Value)
+                    expect(#luau.compile(body) > 0).to.equal(true)
+                end
+            end)
+        end
     end
 
     it("should reject non-string input", function()

@@ -295,6 +295,62 @@ return {}
         expect(env.ReadFile("CarriageReturn.luau")).to.equal(content)
     end)
 
+    for _, newline in
+        { { Name = "LF", Value = "\n" }, { Name = "CR", Value = "\r" }, { Name = "CRLF", Value = "\r\n" } }
+    do
+        it(`should preserve real literal tabs after shell-only openers with {newline.Name}`, function()
+            const fixtures = {}
+            for index, opener in { '"', "'", "`", "[=[" } do
+                const path = `Shebang{index}.luau`
+                const content = `#!shell {opener}{newline.Value}return "{TAB}payload"`
+                table.insert(fixtures, { Path = path, Content = content })
+                env.WriteFile(path, content)
+            end
+
+            const result = env.RunScript("CheckNoTabs", { env.Path })
+
+            for _, fixture in fixtures do
+                expect(env.ReadFile(fixture.Path)).to.equal(fixture.Content)
+            end
+            expect(result.ok).to.equal(true)
+            expect(result.code).to.equal(0)
+            expect(string.find(result.stdout, "Validated space-only indentation in 4 files.", 1, true)).to.be.ok()
+        end)
+
+        it(`should preserve rejected shebang bytes and report forbidden tabs with {newline.Name}`, function()
+            const cases = {
+                { Source = '#!shell "<TAB>"', Lines = "1" },
+                { Source = "#!shell '<TAB>'", Lines = "1" },
+                { Source = "#!shell `<TAB>`", Lines = "1" },
+                { Source = "#!shell [=[<TAB>]=]", Lines = "1" },
+                { Source = '#!shell <TAB>"', Lines = "1" },
+                { Source = ' #!shell "', Lines = "2" },
+                { Source = `<NL>#!shell "`, Lines = "3" },
+                { Source = '#!shell\0 "<TAB>"', Lines = "1, 2" },
+                { Source = "#!shell<NL>\0", Lines = "3" }
+            }
+            for index, case in cases do
+                const directory = `Case{index}`
+                const path = `{directory}/Shebang.luau`
+                const content = string.gsub(
+                    string.gsub(`{case.Source}<NL>return "<TAB>payload"`, "<NL>", newline.Value),
+                    "<TAB>",
+                    TAB
+                )
+                env.WriteFile(path, content)
+
+                const result = env.RunScript("CheckNoTabs", { directory })
+
+                expect(env.ReadFile(path)).to.equal(content)
+                expect(result.ok).to.equal(false)
+                expect(result.code).to.equal(1)
+                expect(string.find(result.stdout, "Found 1 file with tabs...", 1, true)).to.be.ok()
+                const label = if string.find(case.Lines, ",", 1, true) then "lines" else "line"
+                expect(string.find(result.stdout, `Tabs appear on {label} {case.Lines}.`, 1, true)).to.be.ok()
+            end
+        end)
+    end
+
     it("should reject unfinished literal payloads rather than hide later tabs", function()
         const content = 'return [=[\n\tpayload\n\treturn "\tvalue"'
         env.WriteFile("Unfinished.luau", content)

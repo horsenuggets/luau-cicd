@@ -53,6 +53,15 @@ const function findNonLiteralTabLines(text: string): { number }
     const stack: { Frame } = { { Depth = 0, Kind = "Code", Quote = "", TabStart = 0 } }
     local cursor = 1
 
+    -- A leading shebang is shell text, not Luau literals. Still report its tabs below,
+    -- and do not recognize later literals if a NUL interrupts it before the newline.
+    if string.sub(text, 1, 2) == "#!" then
+        cursor = string.find(text, "[\r\n]") or #text + 1
+        if nul ~= nil and nul < cursor then
+            cursor = #text + 1
+        end
+    end
+
     const function allowTabs(first: number, last: number)
         for index = first, last do
             if string.byte(text, index) == 9 then
