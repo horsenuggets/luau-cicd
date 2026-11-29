@@ -68,7 +68,7 @@ const function findNonLiteralTabLines(text: string): { number }
         while prefix > 0 and string.match(string.sub(text, prefix, prefix), "[ \t]") do
             prefix -= 1
         end
-        if prefix > 0 and string.sub(text, prefix, prefix) == "\n" then
+        if prefix > 0 and string.match(string.sub(text, prefix, prefix), "[\r\n]") then
             while #literalTabs > 0 and literalTabs[#literalTabs] > prefix do
                 table.remove(literalTabs)
             end
@@ -129,7 +129,7 @@ const function findNonLiteralTabLines(text: string): { number }
                 end
                 cursor = finish + 1
             elseif comment then
-                const finish = string.find(text, "\n", cursor, true) or #text + 1
+                const finish = string.find(text, "[\r\n]", cursor) or #text + 1
                 if nul ~= nil and nul < finish then
                     break
                 end
@@ -179,7 +179,7 @@ const function findNonLiteralTabLines(text: string): { number }
     local allowed = 1
     for index = 1, #text do
         const byte = string.byte(text, index)
-        if byte == 10 then
+        if byte == 13 or (byte == 10 and string.byte(text, index - 1) ~= 13) then
             line += 1
         elseif byte == 9 then
             if literalTabs[allowed] == index then

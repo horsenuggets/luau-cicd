@@ -249,6 +249,7 @@ return {}
     it("should preserve literal payload tabs byte for byte", function()
         const fixtures = {
             { Path = "Quoted.luau", Content = `return "hello{TAB}world"` },
+            { Path = "CarriageReturn.luau", Content = `-- comment\rreturn "{TAB}payload"` },
             { Path = "SingleQuoted.luau", Content = `return 'hello{TAB}world'` },
             { Path = "Interpolated.luau", Content = 'return `hello\t{"nested\tvalue"}world`' },
             { Path = "Long.luau", Content = `return [[\n{TAB}payload\n]]` },
@@ -264,7 +265,7 @@ return {}
 
         expect(result.ok).to.equal(true)
         expect(result.code).to.equal(0)
-        expect(string.find(result.stdout, "Validated space-only indentation in 7 files.", 1, true)).to.be.ok()
+        expect(string.find(result.stdout, "Validated space-only indentation in 8 files.", 1, true)).to.be.ok()
         for _, fixture in fixtures do
             expect(env.ReadFile(fixture.Path)).to.equal(fixture.Content)
         end
@@ -281,6 +282,17 @@ return {}
         expect(string.find(result.stdout, "Found 1 file with tabs...", 1, true)).to.be.ok()
         expect(string.find(result.stdout, "Tabs appear on lines 2, 3, 4.", 1, true)).to.be.ok()
         expect(env.ReadFile("Mixed.luau")).to.equal(content)
+    end)
+
+    it("should report CR-only source indentation without rewriting line endings", function()
+        const content = '-- comment\rconst text = "\tpayload"\r\treturn [[\r\tpayload\r\t]]'
+        env.WriteFile("CarriageReturn.luau", content)
+
+        const result = env.RunScript("CheckNoTabs", { env.Path })
+
+        expect(result.code).to.equal(1)
+        expect(string.find(result.stdout, "Tabs appear on lines 3, 5.", 1, true)).to.be.ok()
+        expect(env.ReadFile("CarriageReturn.luau")).to.equal(content)
     end)
 
     it("should reject unfinished literal payloads rather than hide later tabs", function()

@@ -74,7 +74,7 @@ const CASES = {
     { Name = "unfinished interpolation", Source = 'return `a<TAB>{"<TAB>"\n<TAB>value', Expected = "1,2" },
     { Name = "unfinished nested string", Source = 'return `a<TAB>{"<TAB>', Expected = "1" },
     { Name = "unescaped backtick newline", Source = "return `a<TAB>\n<TAB>code`", Expected = "1,2" },
-    { Name = "unescaped CR", Source = 'return "a<TAB>\r<TAB>code"', Expected = "1" },
+    { Name = "unescaped CR", Source = 'return "a<TAB>\r<TAB>code"', Expected = "1,2" },
     { Name = "double interpolation brace", Source = 'return `a<TAB>{{"<TAB>"}}`', Expected = "1" },
     { Name = "trailing backslash", Source = 'return "a<TAB>\\', Expected = "1" },
     { Name = "short hex escape", Source = [=[return "a<TAB>\x1"; return "<TAB>"]=], Expected = "1" },
@@ -91,6 +91,11 @@ const CASES = {
     { Name = "previous valid literal before failure", Source = 'const a = "<TAB>"\nreturn "<TAB>', Expected = "2" },
     { Name = "even slash run closes quote", Source = [=[const a = "\\"<TAB>; return "<TAB>"]=], Expected = "1" },
     { Name = "even slash run closes backtick", Source = [=[const a = `\\`<TAB>; return `<TAB>`]=], Expected = "1" },
+    { Name = "CR-only line comment terminator", Source = '-- comment\rreturn "<TAB>payload"', Expected = "" },
+    { Name = "CR-only closing indentation", Source = "return [[\r<TAB>payload\r<TAB>]]", Expected = "3" },
+    { Name = "CR-only payload", Source = "return [=[\r<TAB>payload\r]=]", Expected = "" },
+    { Name = "CR-only escaped newline", Source = 'return "a\\\r<TAB>b"', Expected = "" },
+    { Name = "mixed newline reporting", Source = "<TAB>\r<TAB>\r\n<TAB>\n<TAB>", Expected = "1,2,3,4" },
     { Name = "long CRLF payload", Source = "return [==[\r\n<TAB>payload\r\n]==]", Expected = "" },
     { Name = "long CRLF closing indentation", Source = "return [==[\r\n<TAB>payload\r\n<TAB>]==]", Expected = "3" },
     { Name = "Unicode payload before tab", Source = 'return "雪<TAB>café"', Expected = "" },
@@ -105,7 +110,8 @@ return function()
             expect(table.concat(FindNonLiteralTabLines(source), ",")).to.equal(case.Expected)
             if case.Expected == "" then
                 expect(#luau.compile(source) > 0).to.equal(true)
-                const _, newlines = string.gsub(source, "\n", "")
+                const normalized = string.gsub(string.gsub(source, "\r\n", "\n"), "\r", "\n")
+                const _, newlines = string.gsub(normalized, "\n", "")
                 const surrounded = `\t\n{source}\n\t`
                 expect(table.concat(FindNonLiteralTabLines(surrounded), ",")).to.equal(`1,{newlines + 3}`)
             end
