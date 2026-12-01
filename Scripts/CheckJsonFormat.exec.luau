@@ -6,6 +6,9 @@ CheckJsonFormat.exec
 
 Validates that all JSON files are formatted according to project standards using Prettier.
 Ensures consistent 4-space indentation as specified in .editorconfig.
+Optionally uses Prettier's native content cache at the supplied location.
+
+[Usage] ./Scripts/CheckJsonFormat.exec.luau [--cache-location <path>]
 
 --]]
 
@@ -52,6 +55,20 @@ end
 const CheckJsonFormat = {}
 
 function CheckJsonFormat.exec()
+    const cliArgs = process.args
+    if
+        #cliArgs ~= 0
+        and (
+            #cliArgs ~= 2
+            or cliArgs[1] ~= "--cache-location"
+            or cliArgs[2] == ""
+            or string.sub(cliArgs[2], 1, 2) == "--"
+        )
+    then
+        print("[Usage] CheckJsonFormat.exec.luau [--cache-location <path>]")
+        process.exit(1)
+    end
+
     print("Checking JSON formatting...")
 
     if not checkPrettierInstalled() then
@@ -70,6 +87,13 @@ function CheckJsonFormat.exec()
 
     -- Build Prettier arguments with the required indentation width.
     const args = { "--check", "--tab-width", "4" }
+    if #cliArgs == 2 then
+        table.insert(args, "--cache")
+        table.insert(args, "--cache-strategy")
+        table.insert(args, "content")
+        table.insert(args, "--cache-location")
+        table.insert(args, cliArgs[2])
+    end
     for _, file in jsonFiles do
         table.insert(args, file)
     end

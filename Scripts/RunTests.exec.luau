@@ -19,6 +19,7 @@ const TESTS = {
     { Func = require("../Tests/CheckDiffWithMainTest.spec"), Name = "CheckDiffWithMainTest" },
     { Func = require("../Tests/CheckFileHeadersTest.spec"), Name = "CheckFileHeadersTest" },
     { Func = require("../Tests/CheckFormattingTest.spec"), Name = "CheckFormattingTest" },
+    { Func = require("../Tests/CheckJsonFormatTest.spec"), Name = "CheckJsonFormatTest" },
     { Func = require("../Tests/CheckLuaurcFormatTest.spec"), Name = "CheckLuaurcFormatTest" },
     { Func = require("../Tests/CheckNoTabsTest.spec"), Name = "CheckNoTabsTest" },
     { Func = require("../Tests/CheckReleaseTitleTest.spec"), Name = "CheckReleaseTitleTest" },
