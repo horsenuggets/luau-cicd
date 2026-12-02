@@ -22,9 +22,12 @@ return function()
             "bin/prettier",
             [[#!/bin/sh
 if [ "$1" = "--version" ]; then exit 0; fi
-printf '%s\n' "$@" > "$CALL_LOG"
+printf '%s\n' '__INVOCATION__' "$@" >> "$CALL_LOG"
 printf 'formatter output\n'
 printf 'formatter diagnostics\n' >&2
+for argument do
+    if [ "$argument" = "./000-failure.json" ]; then exit 2; fi
+done
 exit "${FORMATTER_EXIT:-0}"
 ]]
         )
@@ -59,7 +62,9 @@ exit "${FORMATTER_EXIT:-0}"
         const result = run()
         expect(result.code).to.equal(0)
         expect(result.stdout).to.contain("Found 2 JSON files to check.")
-        expect(env.ReadFile("calls.txt")).to.equal("--check\n--tab-width\n4\n./Source/Build/a.json\n./z.json\n")
+        expect(env.ReadFile("calls.txt")).to.equal(
+            "__INVOCATION__\n--check\n--tab-width\n4\n./Source/Build/a.json\n./z.json\n"
+        )
     end)
 
     it("should opt into the native content cache and preserve a path containing spaces", function()
@@ -69,7 +74,7 @@ exit "${FORMATTER_EXIT:-0}"
         expect(result.code).to.equal(0)
         expect(result.stdout).to.contain("JSON formatting check passed.")
         expect(env.ReadFile("calls.txt")).to.equal(
-            "--check\n--tab-width\n4\n--cache\n--cache-strategy\ncontent\n--cache-location\ncache folder/prettier-cache\n./file.json\n"
+            "__INVOCATION__\n--check\n--tab-width\n4\n--cache\n--cache-strategy\ncontent\n--cache-location\ncache folder/prettier-cache\n./file.json\n"
         )
     end)
 
@@ -82,6 +87,66 @@ exit "${FORMATTER_EXIT:-0}"
             expect(result.stdout).to.contain("formatter output")
             expect(result.stdout).to.contain("formatter diagnostics")
         end
+    end)
+
+    it("should bound every invocation and check every path once with cache arguments", function()
+        const paths = {}
+        const directory = `folder {string.rep("x", 180)}`
+        for index = 1, 200 do
+            const path = `{directory}/{string.format("%03d", index)}.json`
+            env.WriteFile(path, "{}\n")
+            table.insert(paths, `./{path}`)
+        end
+
+        const result = run({ "--cache-location", "cache folder/prettier-cache" })
+        expect(result.code).to.equal(0)
+        const invocations = string.split(env.ReadFile("calls.txt"), "__INVOCATION__\n")
+        expect(#invocations > 2).to.equal(true)
+        const observed = {}
+        for index = 2, #invocations do
+            const arguments = string.split(invocations[index]:sub(1, -2), "\n")
+            const fixed = {
+                "--check",
+                "--tab-width",
+                "4",
+                "--cache",
+                "--cache-strategy",
+                "content",
+                "--cache-location",
+                "cache folder/prettier-cache"
+            }
+            local bytes = 0
+            for argumentIndex, argument in arguments do
+                bytes += #argument + 1
+                if argumentIndex <= #fixed then
+                    expect(argument).to.equal(fixed[argumentIndex])
+                else
+                    table.insert(observed, argument)
+                end
+            end
+            expect(bytes <= 16 * 1024).to.equal(true)
+            expect(#arguments > #fixed).to.equal(true)
+        end
+        expect(#observed).to.equal(#paths)
+        for index, path in paths do
+            expect(observed[index]).to.equal(path)
+        end
+    end)
+
+    it("should retain an early batch failure while still checking later paths", function()
+        env.WriteFile("000-failure.json", "{}\n")
+        const directory = string.rep("x", 180)
+        for index = 1, 200 do
+            env.WriteFile(`{directory}/{string.format("%03d", index)}.json`, "{}\n")
+        end
+
+        const result = run()
+        expect(result.code).to.equal(1)
+        expect(result.stdout).to.contain("formatter diagnostics")
+        expect(result.stdout).to.contain("JSON formatting check failed.")
+        const calls = env.ReadFile("calls.txt")
+        expect(#string.split(calls, "__INVOCATION__\n") > 2).to.equal(true)
+        expect(calls).to.contain(`./{directory}/200.json\n`)
     end)
 
     it("should reject malformed arguments before invoking the formatter", function()
