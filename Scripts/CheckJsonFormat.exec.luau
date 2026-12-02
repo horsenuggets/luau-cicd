@@ -15,6 +15,7 @@ Optionally uses Prettier's native content cache at the supplied location.
 const IsExcludedPath = require("./Helpers/IsExcludedPath.func")
 const fs = require("@lune/fs")
 const process = require("@lune/process")
+const MAX_ARGUMENT_BYTES = 16 * 1024
 
 const function findJsonFiles(dir: string): { string }
     assert(type(dir) == "string", "Expected a string for the directory.")
@@ -94,28 +95,60 @@ function CheckJsonFormat.exec()
         table.insert(args, "--cache-location")
         table.insert(args, cliArgs[2])
     end
-    for _, file in jsonFiles do
-        table.insert(args, file)
+    local fixedBytes = 0
+    for _, argument in args do
+        fixedBytes += #argument + 1
     end
 
-    const result = process.exec("prettier", args)
+    const function checkBatch(arguments: { string }): boolean
+        assert(type(arguments) == "table", "Expected formatter arguments.")
+        const started, result = pcall(process.exec, "prettier", arguments)
+        if not started then
+            print(`Could not run Prettier. {tostring(result)}`)
+            return false
+        end
+        if not result.ok then
+            if result.stdout ~= "" then
+                print(result.stdout)
+            end
+            if result.stderr ~= "" then
+                print(result.stderr)
+            end
+        end
+        return result.ok
+    end
 
-    if result.ok then
+    -- Leave room for environment, argument pointers and platform command encoding.
+    local batch = table.clone(args)
+    local bytes = fixedBytes
+    local passed = true
+    for _, file in jsonFiles do
+        const fileBytes = #file + 1
+        if fixedBytes + fileBytes > MAX_ARGUMENT_BYTES then
+            print(`Formatter arguments for "{file}" exceed the command size limit.`)
+            process.exit(1)
+        end
+        if bytes + fileBytes > MAX_ARGUMENT_BYTES then
+            if not checkBatch(batch) then
+                passed = false
+            end
+            batch = table.clone(args)
+            bytes = fixedBytes
+        end
+        table.insert(batch, file)
+        bytes += fileBytes
+    end
+    if not checkBatch(batch) then
+        passed = false
+    end
+
+    if passed then
         print("JSON formatting check passed.")
         process.exit(0)
-    else
-        print("JSON formatting check failed.")
-        print("")
-        if result.stdout ~= "" then
-            print(result.stdout)
-        end
-        if result.stderr ~= "" then
-            print(result.stderr)
-        end
-        print("")
-        print('Run "prettier --write --tab-width 4 <file>" to fix formatting.')
-        process.exit(1)
     end
+    print("JSON formatting check failed.")
+    print('Run "prettier --write --tab-width 4 <file>" to fix formatting.')
+    process.exit(1)
 end
 
 CheckJsonFormat.exec()
