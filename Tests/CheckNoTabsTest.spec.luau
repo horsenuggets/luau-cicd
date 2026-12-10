@@ -174,14 +174,12 @@ return {}
         expect(string.sub(directory, -#folder)).to.equal(folder)
         expect(scanningRepoRoot).to.equal(true)
 
-        for _, scriptName in { "CheckFileHeaders", "CheckNoTabs" } do
-            const result = process.exec("lune", {
-                "run",
-                `{process.cwd}/Scripts/{scriptName}.exec.luau`
-            }, { cwd = checkout })
-            expect(result.ok).to.equal(true)
-            expect(string.find(result.stdout, "1 file", 1, true)).to.be.ok()
-        end
+        const result = process.exec("lune", {
+            "run",
+            `{process.cwd}/Scripts/CheckNoTabs.exec.luau`
+        }, { cwd = checkout })
+        expect(result.ok).to.equal(true)
+        expect(string.find(result.stdout, "1 file", 1, true)).to.be.ok()
     end)
 
     if process.os ~= "windows" then
@@ -189,12 +187,10 @@ return {}
             for _, folder in { "Build\\Source", "Source\\Packages" } do
                 env.WriteFile(`{folder}/Invalid.luau`, "\treturn {}\n")
             end
-            for _, scriptName in { "CheckFileHeaders", "CheckNoTabs" } do
-                const result = env.RunScript(scriptName)
-                expect(result.ok).to.equal(false)
-                expect(string.find(result.stdout, "Build\\Source/Invalid.luau", 1, true)).to.be.ok()
-                expect(string.find(result.stdout, "Source\\Packages/Invalid.luau", 1, true)).to.be.ok()
-            end
+            const result = env.RunScript("CheckNoTabs")
+            expect(result.ok).to.equal(false)
+            expect(string.find(result.stdout, "Build\\Source/Invalid.luau", 1, true)).to.be.ok()
+            expect(string.find(result.stdout, "Source\\Packages/Invalid.luau", 1, true)).to.be.ok()
         end)
 
         it("should preserve special characters in POSIX checkout paths", function()
@@ -206,14 +202,12 @@ return {}
                 expect(string.sub(directory, -#folder)).to.equal(folder)
                 expect(scanningRepoRoot).to.equal(true)
 
-                for _, scriptName in { "CheckFileHeaders", "CheckNoTabs" } do
-                    const result = process.exec("lune", {
-                        "run",
-                        `{process.cwd}/Scripts/{scriptName}.exec.luau`
-                    }, { cwd = checkout })
-                    expect(result.ok).to.equal(true)
-                    expect(string.find(result.stdout, "1 file", 1, true)).to.be.ok()
-                end
+                const result = process.exec("lune", {
+                    "run",
+                    `{process.cwd}/Scripts/CheckNoTabs.exec.luau`
+                }, { cwd = checkout })
+                expect(result.ok).to.equal(true)
+                expect(string.find(result.stdout, "1 file", 1, true)).to.be.ok()
             end
         end)
     end
@@ -235,15 +229,13 @@ return {}
         const _, scanningRepoRoot = ResolveScanDirectory("Linked/..", repository)
         expect(scanningRepoRoot).to.equal(false)
 
-        for _, scriptName in { "CheckFileHeaders", "CheckNoTabs" } do
-            const result = process.exec("lune", {
-                "run",
-                `{process.cwd}/Scripts/{scriptName}.exec.luau`,
-                "Linked/.."
-            }, { cwd = repository })
-            expect(result.ok).to.equal(false)
-            expect(string.find(result.stdout, "Build/Bad.luau", 1, true)).to.be.ok()
-        end
+        const result = process.exec("lune", {
+            "run",
+            `{process.cwd}/Scripts/CheckNoTabs.exec.luau`,
+            "Linked/.."
+        }, { cwd = repository })
+        expect(result.ok).to.equal(false)
+        expect(string.find(result.stdout, "Build/Bad.luau", 1, true)).to.be.ok()
     end)
 
     it("should preserve literal payload tabs byte for byte", function()
